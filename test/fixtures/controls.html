@@ -1,0 +1,34 @@
+<!doctype html>
+<html><body>
+<div class="nav-tab-wrapper">
+  <a href="#a" class="nav-tab">Other</a>
+  <a href="#b" class="nav-tab nav-tab-active">Behavior</a>
+</div>
+<div id="wrap">
+  <label for="ml_gallery_filter">Filter</label>
+  <input id="ml_gallery_filter" type="text">
+  <label>Wrapped label <input name="wrapped" type="checkbox"></label>
+  <input name="aria" type="text" aria-label="Aria name">
+  <span id="lbl">Labelled by span</span>
+  <input name="by" type="text" aria-labelledby="lbl">
+  <select name="mode"><option>One</option></select>
+  <textarea name="notes">   </textarea>
+  <button type="button" class="solo-button">  Save   changes </button>
+  <a href="/x" class="same">First link</a>
+  <a href="/y" class="same">Second link</a>
+  <div role="button">Role button</div>
+  <div role="switch" aria-checked="false">Role switch</div>
+  <div role="tab" aria-selected="false">Plain tab</div>
+</div>
+<section class="panel"><h3>Media Styles</h3><input name="panel_field" type="text" aria-label="Panel field"></section>
+<fieldset><legend>Toolbar</legend><input name="legend_field" type="checkbox" aria-label="Legend field"></fieldset>
+<div role="region" aria-labelledby="region-title"><p id="region-title">Appearance</p><h4>Not this</h4><input name="region_field" type="text" aria-label="Region field"></div>
+<div class="plain-panel"><h3>Unlabelled panel</h3><input name="plain_field" type="text" aria-label="Plain field"></div>
+<div id="adminmenuwrap"><a href="/menu">Menu link</a></div>
+<div id="wpadminbar"><button type="button">Bar button</button></div>
+<div id="wpbody-content"><button type="button">Body button</button></div>
+<input type="hidden" name="hid">
+<input name="display_none" style="display:none" aria-label="Gone">
+<button style="visibility:hidden">Invisible</button>
+<div style="display:none"><button>Nested hidden</button></div>
+</body></html>

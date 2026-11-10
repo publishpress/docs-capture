@@ -1,0 +1,62 @@
+# Reusable workflow: boots the calling plugin in WordPress Playground and maps its admin UI
+# (mode: map) or captures a how-to's screenshots and video (mode: capture). Results go back
+# to Scribe only as the artifact docs-capture-<job>. Holds no secrets; the toolkit runs as the action in action.yml.
+name: docs-capture
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: Plugin commit to check out
+        required: true
+        type: string
+      mode:
+        description: map or capture
+        required: true
+        type: string
+      job:
+        description: Scribe's capture job ID
+        required: true
+        type: string
+      spec_url:
+        description: "Job URL: setup, demo content and capture spec"
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the plugin at the commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.commit }}
+          path: plugin
+
+      - name: Check out .scribe from the dispatch branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.ref }}
+          path: setup
+
+      # An action, not a checkout: GitHub fetches it even though this repository is private.
+      # Stays on the tag, not a commit: a commit cannot name itself, and moving v1 already needs write access
+      # to this repository. Callers pin this workflow's commit, and the README's release steps keep the two in step.
+      - name: Run the toolkit
+        uses: publishpress/docs-capture@v1
+        with:
+          mode: ${{ inputs.mode }}
+          spec-url: ${{ inputs.spec_url }}
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: docs-capture-${{ inputs.job }}
+          path: out/
+          retention-days: 7

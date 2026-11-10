@@ -1,0 +1,12 @@
+/* Injected by capture.mjs to draw attention to the control a step is about.
+   MetaSlider accent blue (#016fb9). */
+.ml-doc-highlight {
+  outline: 3px solid #016fb9 !important;
+  outline-offset: 3px !important;
+  border-radius: 4px !important;
+  /* No `position` here: forcing `relative` knocks absolutely-positioned controls
+     (e.g. the caption bar overlaid at an image's bottom) out of place. capture.mjs
+     adds `position: relative` inline only when the element is otherwise `static`,
+     so the z-index below still takes effect without disturbing overlays. */
+  z-index: 2147483647 !important;
+}

@@ -1,0 +1,75 @@
+{
+  "plugin": {
+    "main_file": "ml-slider-lightbox.php",
+    "slug": "ml-slider-lightbox"
+  },
+  "requires_plugins": [
+    "ml-slider"
+  ],
+  "seed": ".scribe/seed.php",
+  "admin_pages": [
+    {
+      "name": "Gallery editor: Layout panel",
+      "path": "admin.php?page=ml-gallery-editor&id={{gallery.basic}}",
+      "wait_for": ".ml-gallery-sidebar-panel"
+    },
+    {
+      "name": "Gallery editor: Gallery panel",
+      "path": "admin.php?page=ml-gallery-editor&id={{gallery.basic}}",
+      "wait_for": ".ml-gallery-sidebar-panel",
+      "actions": [
+        {
+          "click": ".ml-gallery-sidebar-panel:has(#ml_gallery_mode) .ml-accordion-toggle"
+        }
+      ]
+    },
+    {
+      "name": "Gallery editor: Captions panel",
+      "path": "admin.php?page=ml-gallery-editor&id={{gallery.basic}}",
+      "wait_for": ".ml-gallery-sidebar-panel",
+      "actions": [
+        {
+          "click": ".ml-gallery-sidebar-panel:has(#ml_gallery_caption_display) .ml-accordion-toggle"
+        }
+      ]
+    },
+    {
+      "name": "Gallery editor: Toolbar panel",
+      "path": "admin.php?page=ml-gallery-editor&id={{gallery.basic}}",
+      "wait_for": ".ml-gallery-sidebar-panel",
+      "actions": [
+        {
+          "click": ".ml-gallery-sidebar-panel:has(#ml_gallery_download) .ml-accordion-toggle"
+        }
+      ]
+    },
+    {
+      "name": "Gallery editor: Appearance panel",
+      "path": "admin.php?page=ml-gallery-editor&id={{gallery.basic}}",
+      "wait_for": ".ml-gallery-sidebar-panel",
+      "actions": [
+        {
+          "click": ".ml-gallery-sidebar-panel:has(#ml_gallery_bg_color) .ml-accordion-toggle"
+        }
+      ]
+    },
+    {
+      "name": "Gallery editor: Media Styles panel",
+      "path": "admin.php?page=ml-gallery-editor&id={{gallery.basic}}",
+      "wait_for": ".ml-gallery-sidebar-panel",
+      "actions": [
+        {
+          "click": ".ml-gallery-sidebar-panel:has(#ml_gallery_filter) .ml-accordion-toggle"
+        }
+      ]
+    },
+    {
+      "name": "Lightbox settings",
+      "path": "admin.php?page=metaslider-lightbox&tab=behavior",
+      "wait_for": "#wpbody-content form"
+    }
+  ],
+  "guides_path": "docs/public/guides",
+  "specs_path": "docs/guides-src",
+  "style_guide": "docs/STYLE.md"
+}

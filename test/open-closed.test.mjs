@@ -1,0 +1,140 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from '@playwright/test';
+import { mapWithOpened, MAX_OPENS } from '../lib/open-closed.mjs';
+
+let browser;
+test.before(async () => { browser = await chromium.launch(); });
+test.after(async () => { await browser.close(); });
+
+async function fixturePage(content) {
+    const page = await browser.newPage();
+    await page.setContent(content);
+    return page;
+}
+
+test('closed details are opened and their controls carry opened_by', async () => {
+    const page = await fixturePage('<details><summary>More</summary><input aria-label="Hidden field"></details>');
+    const entries = await mapWithOpened(page);
+    const field = entries.find((e) => e.label === 'Hidden field');
+    assert.ok(field, 'Hidden field missing');
+    assert.equal(await page.locator(field.opened_by).count(), 1);
+    assert.equal(await page.locator(field.opened_by).evaluate((el) => el.tagName), 'SUMMARY');
+    await page.close();
+});
+
+test('each unselected tab is clicked in turn', async () => {
+    const page = await fixturePage(`
+        <button role="tab" id="t1" aria-selected="true">First</button>
+        <button role="tab" id="t2" aria-selected="false">Second</button>
+        <div id="p1"><input aria-label="First field"></div>
+        <div id="p2" hidden><input aria-label="Second field"></div>
+        <script>
+            const tabs = [...document.querySelectorAll('[role=tab]')];
+            tabs.forEach((tab, i) => tab.addEventListener('click', () => {
+                tabs.forEach((t, j) => t.setAttribute('aria-selected', String(i === j)));
+                document.getElementById('p1').hidden = i !== 0;
+                document.getElementById('p2').hidden = i !== 1;
+            }));
+        </script>`);
+    const entries = await mapWithOpened(page);
+    const second = entries.find((e) => e.label === 'Second field');
+    assert.ok(second, 'Second field missing');
+    assert.equal(second.opened_by, '#t2');
+    assert.equal(second.tab, 'Second');
+    await page.close();
+});
+
+test('aria-expanded=false buttons and closed postboxes are opened', async () => {
+    const page = await fixturePage(`
+        <style>.closed .inside { display: none; }</style>
+        <button aria-expanded="false" aria-controls="p" id="toggle">Advanced</button>
+        <div id="p" hidden><input aria-label="Toggled field"></div>
+        <div class="postbox closed"><button class="handlediv"></button><div class="inside"><input aria-label="Box field"></div></div>
+        <script>
+            document.getElementById('toggle').addEventListener('click', () => {
+                document.getElementById('p').hidden = false;
+                document.getElementById('toggle').setAttribute('aria-expanded', 'true');
+            });
+            document.querySelector('.handlediv').addEventListener('click', () => {
+                document.querySelector('.postbox').classList.remove('closed');
+            });
+        </script>`);
+    const labels = (await mapWithOpened(page)).map((e) => e.label);
+    assert.ok(labels.includes('Toggled field'), labels.join());
+    assert.ok(labels.includes('Box field'), labels.join());
+    await page.close();
+});
+
+test('links that leave the page are never clicked', async () => {
+    const page = await fixturePage(`
+        <a href="https://elsewhere.test/x" aria-expanded="false" onclick="window.clicked = true; return false;">Menu</a>
+        <button type="submit" aria-expanded="false" onclick="window.clicked = true">Save</button>`);
+    const before = page.url();
+    await mapWithOpened(page);
+    assert.equal(page.url(), before);
+    assert.equal(await page.evaluate(() => window.clicked), undefined);
+    await page.close();
+});
+
+test('entries visible on load have no opened_by', async () => {
+    const page = await fixturePage('<input aria-label="Plain"><details><summary>More</summary><input aria-label="Inner"></details>');
+    const entries = await mapWithOpened(page);
+    assert.equal(entries.find((e) => e.label === 'Plain').opened_by, undefined);
+    assert.ok(entries.find((e) => e.label === 'Inner').opened_by);
+    await page.close();
+});
+
+test('stops after MAX_OPENS clicks', async () => {
+    const items = Array.from({ length: 50 }, (_, i) => `<details><summary>S${i}</summary><input aria-label="F${i}"></details>`).join('');
+    const page = await fixturePage(items);
+    const entries = await mapWithOpened(page);
+    const opened = entries.filter((e) => e.opened_by);
+    assert.ok(opened.length > 0);
+    assert.ok(opened.length <= MAX_OPENS, `${opened.length}`);
+    assert.equal(MAX_OPENS, 40);
+    await page.close();
+});
+
+test('hash-only tabs are clicked in turn and the loop carries on', async () => {
+    const page = await fixturePage(`
+        <a role="tab" id="h1" href="#p1" aria-selected="true">One</a>
+        <a role="tab" id="h2" href="#p2" aria-selected="false">Two</a>
+        <a role="tab" id="h3" href="#p3" aria-selected="false">Three</a>
+        <div id="p1"><input aria-label="One field"></div>
+        <div id="p2" hidden><input aria-label="Two field"></div>
+        <div id="p3" hidden><input aria-label="Three field"></div>
+        <script>
+            const tabs = [...document.querySelectorAll('[role=tab]')];
+            tabs.forEach((tab, i) => tab.addEventListener('click', () => {
+                tabs.forEach((t, j) => t.setAttribute('aria-selected', String(i === j)));
+                [1, 2, 3].forEach((n) => { document.getElementById('p' + n).hidden = n !== i + 1; });
+            }));
+        </script>`);
+    const entries = await mapWithOpened(page);
+    assert.equal(entries.find((e) => e.label === 'Two field')?.opened_by, '#h2');
+    assert.equal(entries.find((e) => e.label === 'Three field')?.opened_by, '#h3');
+    await page.close();
+});
+
+test('Screen Options and Help are never opened', async () => {
+    const page = await fixturePage(`
+        <div id="screen-meta">
+            <div id="screen-options-wrap" hidden><input type="checkbox" aria-label="Show column"></div>
+            <div id="contextual-help-wrap" hidden><button role="tab" aria-selected="false" id="help-tab">Overview</button></div>
+        </div>
+        <div id="screen-meta-links">
+            <button id="show-settings-link" aria-expanded="false" aria-controls="screen-options-wrap">Screen Options</button>
+            <button id="contextual-help-link" aria-expanded="false" aria-controls="contextual-help-wrap">Help</button>
+        </div>
+        <details><summary>More</summary><input aria-label="Plugin field"></details>
+        <script>
+            window.clicked = [];
+            document.querySelectorAll('#screen-meta button, #screen-meta-links button').forEach((b) =>
+                b.addEventListener('click', () => window.clicked.push(b.id)));
+        </script>`);
+    const entries = await mapWithOpened(page);
+    assert.deepEqual(await page.evaluate(() => window.clicked), []);
+    assert.ok(entries.find((e) => e.label === 'Plugin field')?.opened_by);
+    await page.close();
+});

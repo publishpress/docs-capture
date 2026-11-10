@@ -1,0 +1,83 @@
+# The toolkit as an action, so a private MetaSlider/docs-capture works: GitHub fetches an
+# action's files for the run itself (repository Settings → Actions → General → Access), where
+# a checkout would need a token that can read this repository.
+name: docs-capture
+description: Boot a plugin in WordPress Playground, then map its admin UI or capture a how-to.
+
+inputs:
+  mode:
+    description: map or capture
+    required: true
+  spec-url:
+    description: "Job URL: setup, demo content and capture spec"
+    required: false
+    default: ''
+  plugin:
+    description: Folder holding the plugin checkout
+    required: false
+    default: plugin
+  setup:
+    description: Folder holding .scribe/ from the dispatch branch
+    required: false
+    default: setup
+  out:
+    description: Folder the results are written to
+    required: false
+    default: out
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Install the toolkit
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci
+
+    # GitHub's Ubuntu runners ship Google Chrome. Using it skips `--with-deps`, whose apt-get
+    # download of fonts and libraries took ten minutes on a slow mirror.
+    - name: Pick the browser
+      id: browser
+      shell: bash
+      run: |
+        if command -v google-chrome >/dev/null; then echo "channel=chrome" >> "$GITHUB_OUTPUT"; fi
+
+    - name: Install Chromium
+      if: steps.browser.outputs.channel == ''
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npx playwright install --with-deps chromium
+
+    # Recording video needs Playwright's own ffmpeg build, which Chrome does not bring.
+    - name: Install Playwright's ffmpeg
+      if: steps.browser.outputs.channel != '' && inputs.mode == 'capture'
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npx playwright install ffmpeg
+
+    # Fails in seconds when ffmpeg-static's binary is missing, rather than after a video has been recorded.
+    - name: Check ffmpeg
+      if: inputs.mode == 'capture'
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        bin=$(node -e "import('ffmpeg-static').then(m => console.log(m.default ?? ''))")
+        "$bin" -hide_banner -encoders | grep -q libx264
+        echo "ffmpeg: $bin"
+
+    - name: Run
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        SPEC_URL: ${{ inputs.spec-url }}
+        PLUGIN_DIR: ${{ inputs.plugin }}
+        SETUP_DIR: ${{ inputs.setup }}
+        OUT_DIR: ${{ inputs.out }}
+        DOCS_CAPTURE_BROWSER_CHANNEL: ${{ steps.browser.outputs.channel }}
+      run: |
+        args=(--mode "$MODE" --plugin "$PLUGIN_DIR" --setup "$SETUP_DIR" --out "$OUT_DIR")
+        if [ -n "$SPEC_URL" ]; then args+=(--spec-url "$SPEC_URL"); fi
+        node "$GITHUB_ACTION_PATH/bin/run.mjs" "${args[@]}"

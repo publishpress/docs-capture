@@ -1,0 +1,22 @@
+{
+  "plugin": { "main_file": "ml-slider-lightbox.php", "slug": "ml-slider-lightbox" },
+  "requires_plugins": ["ml-slider"],
+  "seed": ".scribe/seed.php",
+  "admin_pages": [
+    {
+      "name": "Gallery editor",
+      "path": "admin.php?page=ml-gallery-editor&id={{gallery.basic}}",
+      "wait_for": ".ml-gallery-sidebar-panel",
+      "actions": [{ "click": ".ml-gallery-add-images" }]
+    },
+    {
+      "name": "Lightbox settings",
+      "path": "admin.php?page=metaslider-lightbox&tab=behavior",
+      "wait_for": "#wpbody-content form"
+    }
+  ],
+  "guides_path": "docs/public/guides",
+  "specs_path": "docs/guides-src",
+  "style_guide": "docs/STYLE.md",
+  "build": "composer install --no-dev"
+}
