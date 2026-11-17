@@ -1,9 +1,9 @@
 # docs-capture
 
 Boots a WordPress plugin in [WordPress Playground](https://wordpress.github.io/wordpress-playground/) so
-[Scribe](https://github.com/MetaSlider/metaslider-docs) can map its admin UI and capture how-to screenshots.
-It runs as a reusable GitHub Actions workflow that Scribe starts in the plugin's repository, and it is driven by
-the plugin's `.scribe/howto.json`.
+[Jidocs](https://github.com/MetaSlider/metaslider-docs) can map its admin UI and capture how-to screenshots.
+It runs as a reusable GitHub Actions workflow that Jidocs starts in the plugin's repository, and it is driven by
+the plugin's `.jidocs/howto.json`.
 
 This repository is **private** and holds no secrets and nothing plugin-specific. Its Actions **Access** setting
 (Settings → Actions → General → Access) is "Accessible from repositories in the MetaSlider organization", which lets
@@ -13,26 +13,26 @@ accessible action by itself.
 
 ## Add a plugin
 
-1. Copy `examples/gallery` into the plugin repository: `.scribe/howto.json`, `.scribe/seed.php` and
+1. Copy `examples/gallery` into the plugin repository: `.jidocs/howto.json`, `.jidocs/seed.php` and
    `.github/workflows/docs-capture.yml`. The workflow file needs no edits; it calls
    `MetaSlider/docs-capture/.github/workflows/capture.yml@v1`.
-2. Edit `.scribe/howto.json` (below).
+2. Edit `.jidocs/howto.json` (below).
 3. Write the seed (below).
-4. Commit them to the branch Scribe dispatches from: the repository's *default branch* setting in Scribe, or
+4. Commit them to the branch Jidocs dispatches from: the repository's *default branch* setting in Jidocs, or
    GitHub's default branch when that is empty.
-5. In Scribe, open the repository's edit page, tick **Draft how-to guides from accepted docs gaps**, save, and press
+5. In Jidocs, open the repository's edit page, tick **Draft how-to guides from accepted docs gaps**, save, and press
    **Refresh UI map** in the **How-to capture toolkit** card.
 
-The plugin's own code comes from the commit Scribe passes. `.scribe/howto.json`, the seed and the caller workflow
+The plugin's own code comes from the commit Jidocs passes. `.jidocs/howto.json`, the seed and the caller workflow
 come from the dispatch branch.
 
-### `.scribe/howto.json`
+### `.jidocs/howto.json`
 
 ```json
 {
   "plugin": { "main_file": "ml-slider-lightbox.php", "slug": "ml-slider-lightbox" },
   "requires_plugins": ["ml-slider"],
-  "seed": ".scribe/seed.php",
+  "seed": ".jidocs/seed.php",
   "admin_pages": [
     {
       "name": "Lightbox settings",
@@ -55,7 +55,7 @@ come from the dispatch branch.
 | `seed` | Required. The seed file, relative to the repository root. |
 | `admin_pages` | Required. The admin pages to map. Each has a `name`, a `path` (relative to `/wp-admin/`, may hold `{{placeholders}}`) and a `wait_for` selector that must become visible. Optional `actions` run before the controls are read, such as opening an accordion. |
 | `front_pages` | Optional. Front-end pages that show the plugin's work, mapped after `admin_pages`. Same keys, but `path` is site-relative and starts with `/` (not `/wp-admin/`), such as `/?page_id={{page.gallery}}`. `actions` bring the page to the state worth showing, such as clicking an image to open a lightbox. |
-| `guides_path`, `specs_path`, `style_guide` | Required. Where the repository keeps its guides, their capture specs and its style guide. Scribe uses them when drafting (phase 2). |
+| `guides_path`, `specs_path`, `style_guide` | Required. Where the repository keeps its guides, their capture specs and its style guide. Jidocs uses them when drafting (phase 2). |
 | `build` | Optional. A shell command run in the plugin folder before boot, such as `composer install --no-dev`. |
 
 ### The seed
@@ -64,21 +64,21 @@ The seed is a PHP file run inside WordPress after the plugins are active. It cre
 object of named references on its **last line**, such as `{"gallery.basic": 12}`. Those names fill `{{gallery.basic}}`
 placeholders in `admin_pages` and `front_pages` paths and in capture specs. A placeholder name matches `[a-z0-9_.]+`, and an unknown
 name is an error. If the seed throws, or its last line is not a JSON object, boot fails and prints the seed's own
-output. See `examples/gallery/.scribe/seed.php`.
+output. See `examples/gallery/.jidocs/seed.php`.
 
 ## What the workflow takes and returns
 
-Inputs (all strings), sent by Scribe with `workflow_dispatch`:
+Inputs (all strings), sent by Jidocs with `workflow_dispatch`:
 
 | Input | |
 |---|---|
 | `commit` | The plugin commit to check out. |
 | `mode` | `map` or `capture`. |
-| `job` | Scribe's capture job ID. The run is named `docs-capture <job>`, and Scribe matches on that. |
+| `job` | Jidocs's capture job ID. The run is named `docs-capture <job>`, and Jidocs matches on that. |
 | `spec_url` | The job URL: setup, demo content and capture spec (required in capture mode). See below. |
 
 The job URL returns `{"setup": {...}, "demo_content": "<php>", "spec": {...} | null}`. The run writes `setup` to
-`.scribe/howto.json` and `demo_content` to `.scribe/seed.php` in the setup directory before reading them, so the product repo
+`.jidocs/howto.json` and `demo_content` to `.jidocs/seed.php` in the setup directory before reading them, so the product repo
 needs neither file; `spec` is the capture spec (`null` when mapping). A URL that returns a bare capture spec still works,
 and then the setup and demo content come from the repo as before.
 
@@ -99,7 +99,7 @@ the other pages are still mapped. When the browser's log shows why, the error sa
 it, so the <verb> can't reach it (<Playwright error>)` when a dialog or notice is over the target, and `…within <n>s: <element> is on
 the page but hidden` when the waited-for element is there but hidden. If the page loaded some controls first, they are kept in `entries` and the page also has
 `partial: true` (a login screen is never partial). The run fails only when **no** page mapped or partly mapped; `ui-map.json` is still uploaded then, and
-Scribe shows each page's error on the failed job. In capture mode a failing step is
+Jidocs shows each page's error on the failed job. In capture mode a failing step is
 recorded in `results.json` and the next step still runs. A build, spec or boot failure fails the run.
 
 **Browser.** On GitHub's Ubuntu runners the action uses the runner's own Google Chrome (`DOCS_CAPTURE_BROWSER_CHANNEL=chrome`),
@@ -160,7 +160,7 @@ node bin/run.mjs --mode capture --plugin ../my-plugin --setup ../my-plugin --out
 request to `/wp-admin/`, then maps or captures, and stops the server.
 
 - `--plugin`: the plugin checkout.
-- `--setup`: the folder holding `.scribe/howto.json` and the seed (usually the same repository).
+- `--setup`: the folder holding `.jidocs/howto.json` and the seed (usually the same repository).
 - `--out`: where the results go.
 - `--spec-url` (capture mode): an `https:` or `file:` URL.
 - `--slug` (optional): the image-name prefix; overrides the spec's `slug`.

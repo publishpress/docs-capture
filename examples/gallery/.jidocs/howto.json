@@ -6,7 +6,7 @@
   "requires_plugins": [
     "ml-slider"
   ],
-  "seed": ".scribe/seed.php",
+  "seed": ".jidocs/seed.php",
   "admin_pages": [
     {
       "name": "Gallery editor: Layout panel",

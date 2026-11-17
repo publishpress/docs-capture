@@ -24,7 +24,7 @@ test('other schemes and invalid JSON are refused', async () => {
 
 test('the slug comes from the spec URL file name', () => {
     assert.equal(slugFromUrl('file:///x/style-gallery-images.steps.json'), 'style-gallery-images');
-    assert.equal(slugFromUrl('https://scribe.test/howto/12/spec.json?signature=abc'), 'spec');
+    assert.equal(slugFromUrl('https://jidocs.test/howto/12/spec.json?signature=abc'), 'spec');
 });
 
 test('the warm-up carries the login cookie through Playground\'s self-redirect', async () => {
@@ -61,19 +61,20 @@ function jobFile(content) {
 }
 
 test('loadJob writes the setup file and demo content from a job', async () => {
-    const setup = { seed: '.scribe/seed.php', admin_pages: [] };
+    const setup = { seed: '.jidocs/seed.php', admin_pages: [] };
     const spec = { steps: [{ name: '01' }] };
     const job = jobFile({ setup, demo_content: '<?php // demo', spec });
     const result = await loadJob(job.url, job.setup, job.out);
     assert.equal(result.fromJob, true);
     assert.deepEqual(result.spec, spec);
-    assert.deepEqual(JSON.parse(readFileSync(join(job.setup, '.scribe', 'howto.json'), 'utf8')), setup);
+    assert.deepEqual(JSON.parse(readFileSync(join(job.setup, '.jidocs', 'howto.json'), 'utf8')), setup);
+    assert.equal(readFileSync(join(job.setup, '.jidocs', 'seed.php'), 'utf8'), '<?php // demo');
     assert.equal(readFileSync(join(job.setup, '.scribe', 'seed.php'), 'utf8'), '<?php // demo');
     assert.deepEqual(JSON.parse(readFileSync(join(job.out, 'spec.json'), 'utf8')), spec);
 });
 
 test('loadJob with a null spec writes no spec.json', async () => {
-    const job = jobFile({ setup: { seed: '.scribe/seed.php' }, demo_content: '<?php', spec: null });
+    const job = jobFile({ setup: { seed: '.jidocs/seed.php' }, demo_content: '<?php', spec: null });
     const result = await loadJob(job.url, job.setup, job.out);
     assert.equal(result.fromJob, true);
     assert.equal(result.spec, null);
@@ -86,7 +87,7 @@ test('loadJob keeps a bare spec working', async () => {
     const result = await loadJob(job.url, job.setup, job.out);
     assert.equal(result.fromJob, false);
     assert.deepEqual(JSON.parse(readFileSync(join(job.out, 'spec.json'), 'utf8')), spec);
-    assert.equal(existsSync(join(job.setup, '.scribe')), false);
+    assert.equal(existsSync(join(job.setup, '.jidocs')), false);
 });
 
 test('loadJob refuses a job whose setup is not an object', async () => {

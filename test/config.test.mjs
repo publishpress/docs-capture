@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { loadConfig, ConfigError } from '../lib/config.mjs';
+import { loadConfig, loadSetupConfig, ConfigError } from '../lib/config.mjs';
 
 const fixture = readFileSync(new URL('./fixtures/howto.json', import.meta.url), 'utf8');
 
@@ -28,7 +28,7 @@ test('the fixture loads into camelCase config', () => {
         mainFile: 'ml-slider-lightbox.php',
         slug: 'ml-slider-lightbox',
         requiresPlugins: ['ml-slider'],
-        seed: '.scribe/seed.php',
+        seed: '.jidocs/seed.php',
         adminPages: [
             {
                 name: 'Gallery editor',
@@ -148,4 +148,23 @@ test('a front page must be a site path outside wp-admin', () => {
         'front_pages[1].path must be a site path starting with / (not /wp-admin/)',
     ]);
     assert.deepEqual(errorsFor(withChange((d) => (d.front_pages = { a: 1 }))), ['front_pages must be a list']);
+});
+
+test('loadSetupConfig reads .jidocs/, or .scribe/ when only the old folder exists', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const fixture = readFileSync(new URL('./fixtures/howto.json', import.meta.url), 'utf8');
+
+    const legacy = mkdtempSync(join(tmpdir(), 'setup-test-'));
+    mkdirSync(join(legacy, '.scribe'));
+    writeFileSync(join(legacy, '.scribe', 'howto.json'), fixture);
+    assert.equal(loadSetupConfig(legacy).slug, loadConfig(fixture).slug);
+
+    const both = mkdtempSync(join(tmpdir(), 'setup-test-'));
+    mkdirSync(join(both, '.scribe'));
+    mkdirSync(join(both, '.jidocs'));
+    writeFileSync(join(both, '.scribe', 'howto.json'), '{}');
+    writeFileSync(join(both, '.jidocs', 'howto.json'), fixture);
+    assert.equal(loadSetupConfig(both).slug, loadConfig(fixture).slug);
 });

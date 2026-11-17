@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Boots a plugin in WordPress Playground from its `.scribe/howto.json`.
+ * Boots a plugin in WordPress Playground from its `.jidocs/howto.json`.
  *
  *   node bin/boot.mjs --plugin <dir> --setup <dir> --out <dir> [--spec <file>] [--port 9400]
  *
@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { loadConfig } from '../lib/config.mjs';
+import { loadSetupConfig } from '../lib/config.mjs';
 import { buildBlueprint, OUT_DIR, SETUP_DIR } from '../lib/blueprint.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -38,7 +38,7 @@ export async function boot({ plugin, setup, out, spec, port = 9400 }) {
     setup = resolvePath(setup);
     out = resolvePath(out);
 
-    const config = loadConfig(readFileSync(join(setup, '.scribe', 'howto.json'), 'utf8'));
+    const config = loadSetupConfig(setup);
     const setupCommands = spec ? JSON.parse(readFileSync(spec, 'utf8')).setup ?? [] : [];
     if (!Array.isArray(setupCommands) || !setupCommands.every((c) => typeof c === 'string')) {
         throw new BootError('The spec\'s "setup" must be a list of WP-CLI command strings');

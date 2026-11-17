@@ -1,4 +1,4 @@
-# Started by Scribe to map this plugin's admin UI or capture a how-to's screenshots.
+# Started by Jidocs to map this plugin's admin UI or capture a how-to's screenshots.
 # The work happens in MetaSlider/docs-capture; results come back as an artifact.
 name: docs-capture
 run-name: docs-capture ${{ inputs.job }}
@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       job:
-        description: Scribe's capture job ID
+        description: Jidocs's capture job ID
         required: true
         type: string
       spec_url:

@@ -2,7 +2,7 @@
   "name": "docs-capture",
   "version": "0.1.0",
   "private": true,
-  "description": "Boot a WordPress plugin in WordPress Playground, map its admin UI and capture how-to screenshots for Scribe.",
+  "description": "Boot a WordPress plugin in WordPress Playground, map its admin UI and capture how-to screenshots for Jidocs.",
   "type": "module",
   "engines": {
     "node": ">=20"

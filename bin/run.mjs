@@ -6,7 +6,7 @@
  *   node bin/run.mjs --mode map|capture --plugin <dir> --setup <dir> --out <dir>
  *                    [--spec-url <https:|file: URL>] [--slug <slug>] [--port 9400]
  *
- * --spec-url is a job ({setup, demo_content, spec}, written to <setup>/.scribe/) or a bare spec.
+ * --spec-url is a job ({setup, demo_content, spec}, written to <setup>/.jidocs/) or a bare spec.
  * The capture slug (image-name prefix) is --slug, else the spec's `slug`, else the spec file name.
  *
  * map:     writes <out>/refs.json and <out>/ui-map.json, plus <out>/failures/ for pages that failed; exits non-zero when no
@@ -20,7 +20,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { loadConfig } from '../lib/config.mjs';
+import { LEGACY_SETUP_FOLDER, loadSetupConfig, SETUP_FOLDER } from '../lib/config.mjs';
 import { boot } from './boot.mjs';
 import { buildMap, exitCodeFor } from './ui-map.mjs';
 import { capture } from './capture.mjs';
@@ -65,7 +65,8 @@ export async function saveSpec(specUrl, out) {
 
 /**
  * Reads the job URL. A job is {setup, demo_content, spec}: the setup file and demo content are
- * written to <setup>/.scribe/ and the spec (when not null) to <out>/spec.json. Anything else is a
+ * written to <setup>/.jidocs/ (the seed also to
+ * <setup>/.scribe/seed.php, for setups saved before the rename) and the spec (when not null) to <out>/spec.json. Anything else is a
  * bare capture spec, saved to <out>/spec.json as before.
  * @returns {Promise<{spec: object|null, fromJob: boolean}>}
  */
@@ -82,10 +83,14 @@ export async function loadJob(specUrl, setup, out) {
     if (typeof data.demo_content !== 'string') {
         throw new Error("The job's demo content is missing.");
     }
-    const dir = join(setup, '.scribe');
+    const dir = join(setup, SETUP_FOLDER);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'howto.json'), JSON.stringify(data.setup, null, 2));
     writeFileSync(join(dir, 'seed.php'), data.demo_content);
+    // Setups saved before the rename name `.scribe/seed.php` as their seed, so the demo content is there too.
+    const legacy = join(setup, LEGACY_SETUP_FOLDER);
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(join(legacy, 'seed.php'), data.demo_content);
     const spec = data.spec ?? null;
     if (spec !== null) writeSpec(JSON.stringify(spec, null, 2), out);
     return { spec, fromJob: true };
@@ -170,7 +175,7 @@ async function main() {
     let job = { spec: null, fromJob: false };
     if (values['spec-url']) job = await loadJob(values['spec-url'], setup, out);
 
-    const config = loadConfig(readFileSync(join(setup, '.scribe', 'howto.json'), 'utf8'));
+    const config = loadSetupConfig(setup);
     if (config.build) {
         console.log(`Build: ${config.build}`);
         execSync(config.build, { cwd: plugin, stdio: 'inherit' });

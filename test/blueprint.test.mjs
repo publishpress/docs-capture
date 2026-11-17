@@ -25,9 +25,9 @@ test('steps run login, required plugins, activation, seed, then setup commands',
     assert.deepEqual(steps[1].pluginData, { resource: 'wordpress.org/plugins', slug: 'ml-slider' });
     assert.deepEqual(steps[2].pluginData, { resource: 'wordpress.org/plugins', slug: 'woocommerce' });
     assert.equal(steps[3].pluginPath, 'ml-slider-lightbox/ml-slider-lightbox.php');
-    assert.match(steps[4].code, /require '\/scribe-setup\/\.scribe\/seed\.php'/);
-    assert.match(steps[4].code, /\/scribe-out\/refs\.json/);
-    assert.match(steps[4].code, /\/scribe-out\/seed\.log/);
+    assert.match(steps[4].code, /require '\/jidocs-setup\/\.jidocs\/seed\.php'/);
+    assert.match(steps[4].code, /\/jidocs-out\/refs\.json/);
+    assert.match(steps[4].code, /\/jidocs-out\/seed\.log/);
     assert.equal(steps[5].command, 'wp option update blogname Demo');
     assert.equal(steps[6].command, 'wp rewrite flush');
 });

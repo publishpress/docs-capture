@@ -1,6 +1,6 @@
 # Reusable workflow: boots the calling plugin in WordPress Playground and maps its admin UI
 # (mode: map) or captures a how-to's screenshots and video (mode: capture). Results go back
-# to Scribe only as the artifact docs-capture-<job>. Holds no secrets; the toolkit runs as the action in action.yml.
+# to Jidocs only as the artifact docs-capture-<job>. Holds no secrets; the toolkit runs as the action in action.yml.
 name: docs-capture
 
 on:
@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       job:
-        description: Scribe's capture job ID
+        description: Jidocs's capture job ID
         required: true
         type: string
       spec_url:
@@ -38,7 +38,7 @@ jobs:
           ref: ${{ inputs.commit }}
           path: plugin
 
-      - name: Check out .scribe from the dispatch branch
+      - name: Check out .jidocs from the dispatch branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.ref }}
