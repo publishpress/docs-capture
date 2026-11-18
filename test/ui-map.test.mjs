@@ -66,6 +66,25 @@ test('labels resolve from label[for], wrapping label, aria-label, aria-labelledb
     await page.close();
 });
 
+test('a control with no label of its own takes its table row heading', async () => {
+    const page = await fixturePage(`<table>
+<tr><td class="tipsy-tooltip" title="Help">Width</td><td><input type="number" name="settings[width]"> px</td></tr>
+<tr><th scope="row">Slides to Show per Device</th><td><input type="number" name="settings[items_phone]"><input type="number" name="settings[items_desktop]"></td></tr>
+<tr><td>Height</td><td><input type="number" name="settings[height]" aria-label="Own height"></td></tr>
+<tr><td><input type="checkbox" name="settings[first]"></td><td>Not a heading</td></tr>
+<tr><td><button>Busy heading</button> Text</td><td><input name="settings[busy]"></td></tr>
+</table>`);
+    const entries = await extractControls(page);
+    const by = (name) => entries.find((e) => e.name === name).label;
+    assert.equal(by('settings[width]'), 'Width');
+    assert.equal(by('settings[items_phone]'), 'Slides to Show per Device');
+    assert.equal(by('settings[items_desktop]'), 'Slides to Show per Device');
+    assert.equal(by('settings[height]'), 'Own height', 'its own label wins');
+    assert.equal(by('settings[first]'), '', 'a control in the first cell has no row heading');
+    assert.equal(by('settings[busy]'), '', 'a first cell holding controls is not a heading');
+    await page.close();
+});
+
 test('selectors prefer id, then name, then a unique class, then an nth-of-type path', async () => {
     const page = await fixturePage();
     const entries = await extractControls(page);
