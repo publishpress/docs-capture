@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
-import { mapWithOpened, MAX_OPENS } from '../lib/open-closed.mjs';
+import { mapWithOpened, MAX_OPENS, MAX_SWITCHES } from '../lib/open-closed.mjs';
 
 let browser;
 test.before(async () => { browser = await chromium.launch(); });
@@ -136,5 +136,86 @@ test('Screen Options and Help are never opened', async () => {
     const entries = await mapWithOpened(page);
     assert.deepEqual(await page.evaluate(() => window.clicked), []);
     assert.ok(entries.find((e) => e.label === 'Plugin field')?.opened_by);
+    await page.close();
+});
+
+const REVEAL = `
+    <script>
+        document.querySelectorAll('[data-reveals]').forEach((box) => box.addEventListener('change', () => {
+            document.getElementById(box.dataset.reveals).hidden = !box.checked;
+        }));
+    </script>`;
+
+test('a switch that is off is turned on, what it reveals is tagged with it, and it is turned off again', async () => {
+    const page = await fixturePage(`
+        <label><input type="checkbox" id="admin" data-reveals="admin-fields"> Admin Notification</label>
+        <div id="admin-fields" hidden><input aria-label="Admin Subject"><textarea aria-label="Admin Message"></textarea></div>
+        <label><input type="checkbox" id="user" data-reveals="user-fields"> User Notification</label>
+        <div id="user-fields" hidden><input aria-label="User Subject"></div>${REVEAL}`);
+    const entries = await mapWithOpened(page);
+    const by = (label) => entries.find((e) => e.label === label);
+    assert.equal(by('Admin Subject')?.opened_by, '#admin');
+    assert.equal(by('Admin Message')?.opened_by, '#admin');
+    assert.equal(by('User Subject')?.opened_by, '#user');
+    assert.equal(by('Admin Notification').opened_by, undefined);
+    assert.deepEqual(await page.evaluate(() => [admin.checked, user.checked]), [false, false]);
+    await page.close();
+});
+
+test('a styled switch with a hidden input is listed and turned on by its label', async () => {
+    const page = await fixturePage(`
+        <style>.toggle input { display: none; } .toggle span { display: inline-block; width: 30px; height: 16px; }</style>
+        <label for="notify">Admin Notification</label>
+        <label class="toggle"><input type="checkbox" id="notify" data-reveals="fields"><span></span></label>
+        <div id="fields" hidden><input aria-label="Users to Email"></div>${REVEAL}`);
+    const entries = await mapWithOpened(page);
+    const toggle = entries.find((e) => e.label === 'Admin Notification');
+    assert.equal(toggle?.selector, 'label[for="notify"]');
+    assert.equal(toggle.role, 'checkbox');
+    assert.equal(entries.find((e) => e.label === 'Users to Email')?.opened_by, 'label[for="notify"]');
+    assert.equal(await page.evaluate(() => notify.checked), false);
+    await page.close();
+});
+
+test('switches that are on, disabled or select list table rows are left alone', async () => {
+    const page = await fixturePage(`
+        <input type="checkbox" id="on" checked aria-label="On">
+        <input type="checkbox" id="off" disabled aria-label="Disabled">
+        <table class="wp-list-table"><tr><th class="check-column"><input type="checkbox" id="row" aria-label="Select row"></th></tr></table>
+        <script>
+            window.changed = [];
+            document.querySelectorAll('input').forEach((b) => b.addEventListener('change', () => window.changed.push(b.id)));
+        </script>`);
+    await mapWithOpened(page);
+    assert.deepEqual(await page.evaluate(() => window.changed), []);
+    await page.close();
+});
+
+test('a page with nothing hidden maps the same as before', async () => {
+    const page = await fixturePage('<label><input type="checkbox" name="a"> Plain box</label><input aria-label="Text">');
+    const entries = await mapWithOpened(page);
+    assert.deepEqual(entries.map((e) => [e.label, e.opened_by]), [['Plain box', undefined], ['Text', undefined]]);
+    assert.equal(await page.evaluate(() => document.querySelector('[name=a]').checked), false);
+    await page.close();
+});
+
+test('stops after MAX_SWITCHES switches', async () => {
+    const boxes = Array.from({ length: 50 }, (_, i) => `<input type="checkbox" id="b${i}" aria-label="B${i}">`).join('');
+    const page = await fixturePage(`${boxes}<script>window.n = 0; document.querySelectorAll('input').forEach((b) =>
+        b.addEventListener('change', () => { if (b.checked) window.n += 1; }));</script>`);
+    await mapWithOpened(page);
+    assert.equal(await page.evaluate(() => window.n), MAX_SWITCHES);
+    await page.close();
+});
+
+test('WordPress nav tabs that stay on the page are clicked', async () => {
+    const page = await fixturePage(`
+        <h2 class="nav-tab-wrapper"><a class="nav-tab nav-tab-active" href="#one">One</a><a class="nav-tab" id="two-tab" href="#two">Two</a>
+        <a class="nav-tab" href="https://elsewhere.test/?tab=three" onclick="window.left = true; return false;">Three</a></h2>
+        <div id="one"><input aria-label="One field"></div><div id="two" hidden><input aria-label="Two field"></div>
+        <script>document.getElementById('two-tab').addEventListener('click', () => { one.hidden = true; two.hidden = false; });</script>`);
+    const entries = await mapWithOpened(page);
+    assert.equal(entries.find((e) => e.label === 'Two field')?.opened_by, '#two-tab');
+    assert.equal(await page.evaluate(() => window.left), undefined);
     await page.close();
 });
