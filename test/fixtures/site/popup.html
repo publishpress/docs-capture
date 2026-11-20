@@ -1,0 +1,12 @@
+<!doctype html>
+<html><body style="margin:0">
+<div id="ready" style="padding:20px;background:#fff"><h1 style="background:#2271b1;color:#fff;padding:20px">Downloads</h1><p style="background:linear-gradient(90deg,#d63638,#00a32a);height:80px"></p><input aria-label="Title" value="Report"></div>
+<div class="optin-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,.55)">
+  <div style="background:#fff;width:300px;margin:80px auto;padding:20px">Join our list <button class="optin-close" aria-label="Close">×</button></div>
+</div>
+<div id="stuck" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55)">Locked</div>
+<script>
+  document.querySelector('.optin-close').onclick = () => document.querySelector('.optin-overlay').remove();
+  if (location.search.includes('stuck')) document.getElementById('stuck').style.display = 'block';
+</script>
+</body></html>

@@ -24,6 +24,7 @@ import { HIDE_FRONT_ADMIN_BAR_JS, launchBrowser } from '../lib/browser.mjs';
 import { resolveDeep } from '../lib/placeholders.mjs';
 import { runActions } from '../lib/actions.mjs';
 import { isBlank } from '../lib/blank.mjs';
+import { closePopups } from '../lib/popups.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const HIGHLIGHT_CSS = readFileSync(join(ROOT, 'highlight.css'), 'utf8');
@@ -116,6 +117,9 @@ async function runStep(page, step, spec, { base, timeout, frameSelector }) {
     // With actions, waitFor may name the control they reveal (a field in a closed accordion):
     // it has to be on the page before the actions and visible after them.
     if (step.waitFor) await waitFor(actions.length ? 'attached' : 'visible', '');
+    // A sign-up or welcome popup would dim the shot and block clicks. Only before the actions: a step may open a dialog
+    // on purpose.
+    await closePopups(page);
     if (actions.length) {
         // Settle images first: each late image reflows the page and moves the click target.
         await loadImages(page);

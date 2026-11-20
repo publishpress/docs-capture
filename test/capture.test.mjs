@@ -110,3 +110,31 @@ test('a browser that will not start still writes results.json, every step failed
         for (const step of written.steps) assert.match(step.error, /no chromium here/);
     }
 });
+
+test('a sign-up popup is closed before the shot, and one that will not close fails the step', async () => {
+    const server = await serve();
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const dir = mkdtempSync(join(tmpdir(), 'capture-popup-'));
+    const spec = {
+        viewport: { width: 800, height: 600 },
+        steps: [
+            { name: '01-closed', goto: '/popup.html', waitFor: '#ready', clip: '#ready' },
+            { name: '02-stuck', goto: '/popup.html?stuck', waitFor: '#ready', clip: '#ready' },
+        ],
+    };
+    writeFileSync(join(dir, 'spec.json'), JSON.stringify(spec));
+    writeFileSync(join(dir, 'refs.json'), '{}');
+    const out = join(dir, 'out');
+    try {
+        await run(process.execPath, [CAPTURE, '--spec', join(dir, 'spec.json'), '--refs', join(dir, 'refs.json'),
+            '--base', base, '--out', out, '--slug', 'popup', '--timeout', '2000']);
+    } catch {
+        // A failed step makes a non-zero exit; results.json is what counts.
+    } finally {
+        server.close();
+    }
+    const { steps } = JSON.parse(readFileSync(join(out, 'results.json'), 'utf8'));
+    assert.equal(steps[0].ok, true, steps[0].error);
+    assert.equal(steps[1].ok, false);
+    assert.equal(steps[1].error, 'A popup covers the page: #stuck');
+});

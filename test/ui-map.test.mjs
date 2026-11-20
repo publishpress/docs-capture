@@ -324,12 +324,21 @@ test('a click something covers names what is in the way', async () => {
     const config = { adminPages: [{ name: 'P', path: 'a.php', waitFor: '#panel', actions: [{ click: '#panel' }] }] };
     const openPage = async () => {
         const page = await fixturePage('<button id="panel">Panel</button>'
-            + '<div role="dialog" aria-modal="true" class="optin" style="position:fixed;inset:0;background:#fff8">Sign up</div>');
+            + '<div class="cover" style="position:fixed;inset:0;background:#fff">Loading</div>');
         page.setDefaultTimeout(500);
         return page;
     };
     const map = await mapPages({ config, refs: {}, baseUrl: 'http://x.test', openPage, timeout: 300 });
-    assert.match(map.pages[0].error, /^click "#panel" failed: <div role="dialog" class="optin" aria-modal="true"> covers it, so the click can't reach it \(locator\.click: Timeout 500ms exceeded\.\)$/);
+    assert.match(map.pages[0].error, /^click "#panel" failed: <div class="cover"> covers it, so the click can't reach it \(locator\.click: Timeout 500ms exceeded\.\)$/);
+});
+
+test('a popup that will not close is the page error, and the controls are still listed', async () => {
+    const config = { adminPages: [{ name: 'P', path: 'a.php', waitFor: '#panel', actions: [{ click: '#panel' }] }] };
+    const openPage = async () => fixturePage('<button id="panel">Panel</button>'
+        + '<div role="dialog" aria-modal="true" class="optin" style="position:fixed;inset:0;background:#fff8">Sign up</div>');
+    const map = await mapPages({ config, refs: {}, baseUrl: 'http://x.test', openPage, timeout: 300 });
+    assert.equal(map.pages[0].error, 'A popup covers the page: div.optin');
+    assert.equal(map.pages[0].partial, true);
 });
 
 test('a wait for a hidden element says it is there but hidden', async () => {

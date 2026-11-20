@@ -20,6 +20,7 @@ import { loadConfig } from '../lib/config.mjs';
 import { resolve, resolveDeep } from '../lib/placeholders.mjs';
 import { ACTION_VERBS, runAction } from '../lib/actions.mjs';
 import { mapWithOpened } from '../lib/open-closed.mjs';
+import { closePopups } from '../lib/popups.mjs';
 
 const WAIT_FOR_MS = 15_000;
 
@@ -87,6 +88,15 @@ export async function mapPages({ config, refs, baseUrl, openPage, timeout = WAIT
                 // The AI sees only this line: say when the element is there but hidden.
                 const hidden = hiddenTarget(error.message);
                 if (hidden) failure += `: ${hidden} is on the page but hidden`;
+            }
+            // A sign-up or welcome popup blocks clicks; close it before the actions run.
+            if (!failure) {
+                try {
+                    await closePopups(page);
+                } catch (error) {
+                    failure = String(error.message);
+                    detail = failure;
+                }
             }
             if (!failure && entry.actions) {
                 for (const action of resolveDeep(entry.actions, refs)) {
