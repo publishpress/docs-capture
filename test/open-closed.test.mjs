@@ -219,3 +219,34 @@ test('WordPress nav tabs that stay on the page are clicked', async () => {
     assert.equal(await page.evaluate(() => window.left), undefined);
     await page.close();
 });
+
+test('a plain list of "#" tab links is clicked in turn, and its fields name their tab', async () => {
+    const page = await fixturePage(`
+        <div class="slide">
+            <ul class="tabs">
+                <li class="selected"><a href="#" data-tab_id="tab-0">Caption</a></li>
+                <li><a href="#" data-tab_id="tab-1">Product Filters</a></li>
+                <li><a href="#" data-tab_id="tab-2">Display Settings</a></li>
+            </ul>
+            <div class="tab tab-0"><textarea aria-label="Caption text"></textarea></div>
+            <div class="tab tab-1" hidden><select aria-label="Price Type"><option>Any</option></select></div>
+            <div class="tab tab-2" hidden><input type="number" aria-label="Product Limit"></div>
+        </div>
+        <script>
+            document.querySelectorAll('.tabs a').forEach((a) => a.addEventListener('click', (e) => {
+                e.preventDefault();
+                document.querySelectorAll('.tabs li').forEach((li) => li.classList.toggle('selected', li === a.parentElement));
+                document.querySelectorAll('.tab').forEach((t) => { t.hidden = !t.classList.contains(a.dataset.tab_id); });
+            }));
+        </script>`);
+    const entries = await mapWithOpened(page);
+    const price = entries.find((e) => e.label === 'Price Type');
+    const limit = entries.find((e) => e.label === 'Product Limit');
+    assert.ok(price?.opened_by, 'Price Type missing');
+    assert.equal(await page.locator(price.opened_by).textContent(), 'Product Filters');
+    assert.equal(price.tab, 'Product Filters');
+    assert.equal(await page.locator(limit.opened_by).textContent(), 'Display Settings');
+    assert.equal(limit.tab, 'Display Settings');
+    assert.equal(entries.find((e) => e.label === 'Caption text').tab, 'Caption');
+    await page.close();
+});
