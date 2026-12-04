@@ -14,8 +14,8 @@ accessible action by itself.
 ## Add a plugin
 
 1. Copy `examples/gallery` into the plugin repository: `.jidocs/howto.json`, `.jidocs/seed.php` and
-   `.github/workflows/docs-capture.yml`. The workflow file needs no edits; it calls
-   `MetaSlider/docs-capture/.github/workflows/capture.yml@v1`.
+   `.github/workflows/docs-capture.yml`. It calls the copy of this repository in the plugin's own organization
+   (`<org>/docs-capture/.github/workflows/capture.yml@<hash>`); Jidocs writes the right line in its setup PR.
 2. Edit `.jidocs/howto.json` (below).
 3. Write the seed (below).
 4. Commit them to the branch Jidocs dispatches from: the repository's *default branch* setting in Jidocs, or
@@ -187,7 +187,7 @@ npm test
 ## Releasing
 
 Plugin repositories call the workflow at a full commit hash (pinned, so a moved tag cannot change what they run),
-and the workflow runs the action at `MetaSlider/docs-capture@v1`, so the workflow and the scripts always match.
+and the workflow runs the action at `<org>/docs-capture@v1` in the same copy, so the workflow and the scripts always match.
 Every other action in `.github/workflows/capture.yml` is pinned to a commit hash with its version in a comment;
 bump those by hand when a new version is worth taking.
 
@@ -195,15 +195,17 @@ To release a change:
 
 1. Merge it to `main` and tag the merge commit: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
 2. Move `v1` to the same commit, keeping the previous tag for rollback: `git tag -f v1 && git push -f origin v1`.
-3. The `mirror` workflow copies the push and the tags to `publishpress/docs-capture` on its own (one commit per
-   push, with the action reference rewritten to the mirror). Its run log ends with the mirror's commit hash.
-4. In the app repository, point the capture workflow sources at the new commit hashes: this repository's for
-   MetaSlider, the mirror's for PublishPress (`capture.yml@<hash> # vX.Y.Z`), and merge that. New setup PRs then
+3. The `mirror` workflow copies the push and the tags to each customer organization's copy
+   (`MetaSlider/docs-capture`, `publishpress/docs-capture`) on its own: one commit per push, with the action
+   reference rewritten to that copy. Each run log ends with that copy's commit hash.
+4. In the app repository, point the capture workflow sources at the new commit hashes, each organization's copy
+   for its products (`capture.yml@<hash> # vX.Y.Z`), and merge that. New setup PRs then
    pin the new release; a plugin repository already set up keeps running the hash it has until its workflow file
    is updated.
 
-The mirror needs a deploy key with write access on `publishpress/docs-capture`, stored as the secret
-`MIRROR_DEPLOY_KEY` here, and the mirror's Actions access set to the publishpress organization.
+Each copy needs a deploy key with write access on it, stored here as the secret its matrix entry in
+`.github/workflows/mirror.yml` names (`MIRROR_KEY_METASLIDER`, `MIRROR_KEY_PUBLISHPRESS`), and its Actions access
+set to its own organization. A new customer organization is one more matrix entry, key and copy.
 
-Make a breaking change a new major tag (`v2`) and change `MetaSlider/docs-capture@v1` in
+Make a breaking change a new major tag (`v2`) and change `Jidocs/docs-capture@v1` in
 `.github/workflows/capture.yml` to match.

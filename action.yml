@@ -1,4 +1,4 @@
-# The toolkit as an action, so a private MetaSlider/docs-capture works: GitHub fetches an
+# The toolkit as an action, so a private docs-capture works: GitHub fetches an
 # action's files for the run itself (repository Settings → Actions → General → Access), where
 # a checkout would need a token that can read this repository.
 name: docs-capture
