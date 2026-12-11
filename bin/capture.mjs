@@ -45,18 +45,18 @@ export function gotoBase(base, spec) {
 }
 
 /**
- * Forces every <img> to load and decode, then waits 200 ms so decoded frames and panel
- * animations settle before the shot. Call once the viewport is at its final size.
+ * Forces every <img> to load and decode, waits up to maxWaitMs, then gives decoded frames and
+ * panel animations 200 ms to settle. Call once the viewport is at its final size.
  */
-export async function loadImages(page) {
-    await page.evaluate(async () => {
+export async function loadImages(page, maxWaitMs = 8000) {
+    await page.evaluate(async (maxWaitMs) => {
         const imgs = Array.from(document.images);
         imgs.forEach((img) => { img.loading = 'eager'; });
         await Promise.race([
             Promise.all(imgs.map((img) => img.decode().catch(() => {}))),
-            new Promise((done) => setTimeout(done, 8000)),
+            new Promise((done) => setTimeout(done, maxWaitMs)),
         ]);
-    }).catch(() => {});
+    }, maxWaitMs).catch(() => {});
     await page.waitForTimeout(200);
 }
 

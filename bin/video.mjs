@@ -22,13 +22,16 @@ import { parseArgs } from 'node:util';
 import { HIDE_FRONT_ADMIN_BAR_JS, launchBrowser } from '../lib/browser.mjs';
 import { resolveDeep } from '../lib/placeholders.mjs';
 import { runAction } from '../lib/actions.mjs';
-import { DEFAULT_VIEWPORT, NAVIGATION_MS, WAIT_FOR_MS, gotoBase, loadImages } from './capture.mjs';
+import { DEFAULT_VIEWPORT, WAIT_FOR_MS, gotoBase, loadImages } from './capture.mjs';
 import ffmpegStatic from 'ffmpeg-static';
 
 // ffmpeg-static ships a static build (libx264 included), so no runner needs apt-get for it.
 const FFMPEG = ffmpegStatic || 'ffmpeg';
 
 const PAUSE_MS = 600;
+const VIDEO_ACTION_TIMEOUT_MS = 10000;
+const VIDEO_NAVIGATION_TIMEOUT_MS = 60000;
+const VIDEO_IMAGE_WAIT_MS = 1500;
 
 // Cursor and caption overlay in the top document, positioned by coordinates so it stays
 // visible over an iframe.
@@ -87,16 +90,30 @@ async function perform(page, action, { frameSelector, baseUrl, timeout }) {
         if (verb === 'click') await page.evaluate(() => window.__mlCursor && window.__mlCursor.click());
     }
 
-    await runAction(page, action, { frameSelector, baseUrl });
-    if (verb === 'goto') await loadImages(page);
+    await runAction(page, action, { frameSelector, baseUrl, waitUntil: 'domcontentloaded', timeout });
+    if (verb === 'goto') await loadImages(page, VIDEO_IMAGE_WAIT_MS);
     if (verb !== 'wait') await page.waitForTimeout(PAUSE_MS);
 }
 
+/** Wait for parsed markup, then for the screen's named control when it renders later. */
+async function openVideoPage(page, url, waitFor, actionTimeout) {
+    page.setDefaultTimeout(actionTimeout);
+    page.setDefaultNavigationTimeout(VIDEO_NAVIGATION_TIMEOUT_MS);
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    if (waitFor) {
+        await page.waitForSelector(waitFor, { state: 'visible', timeout: actionTimeout });
+    }
+    await loadImages(page, VIDEO_IMAGE_WAIT_MS);
+    await page.waitForTimeout(500);
+}
+
 /**
- * @param {{spec: object, refs: Record<string, string|number>, base?: string, out: string, slug: string, timeout?: number}} options
+ * @param {{spec: object, refs: Record<string, string|number>, base?: string, out: string, slug: string,
+ *   timeout?: number, launch?: typeof launchBrowser, runFfmpeg?: typeof execFileSync}} options
  * @returns {Promise<{name: string, mp4: string, poster: string}|null>} null when the spec has no video.
  */
-export async function recordVideo({ spec, refs, base, out, slug, timeout = WAIT_FOR_MS }) {
+export async function recordVideo({ spec, refs, base, out, slug, timeout = WAIT_FOR_MS,
+    launch = launchBrowser, runFfmpeg = execFileSync }) {
     if (!spec.video || !Array.isArray(spec.video.actions) || spec.video.actions.length === 0) {
         return null;
     }
@@ -104,37 +121,35 @@ export async function recordVideo({ spec, refs, base, out, slug, timeout = WAIT_
     const video = resolved.video;
     const baseUrl = gotoBase(base, resolved);
     try {
-        execFileSync(FFMPEG, ['-version'], { stdio: 'ignore' });
+        runFfmpeg(FFMPEG, ['-version'], { stdio: 'ignore' });
     } catch {
         throw new Error(`ffmpeg not found (${FFMPEG})`);
     }
 
     const viewport = resolved.viewport || DEFAULT_VIEWPORT;
+    const actionTimeout = Math.min(timeout, VIDEO_ACTION_TIMEOUT_MS);
     const frameSelector = video.frameSelector || resolved.frameSelector || 'iframe';
     const name = video.name || slug;
     const videoDir = join(out, 'video');
     mkdirSync(videoDir, { recursive: true });
     const work = mkdtempSync(join(tmpdir(), 'docs-capture-video-'));
 
-    const browser = await launchBrowser();
+    const browser = await launch();
     let webm;
+    let leadInSeconds;
     try {
         // 1x keeps the video small; stills stay 2x in capture.
         const context = await browser.newContext({ viewport, deviceScaleFactor: 1, recordVideo: { dir: work, size: viewport } });
         await context.addInitScript(CURSOR_JS);
         await context.addInitScript(HIDE_FRONT_ADMIN_BAR_JS);
         const page = await context.newPage();
-        page.setDefaultTimeout(timeout);
-        page.setDefaultNavigationTimeout(NAVIGATION_MS);
-        await page.goto(new URL(video.goto, baseUrl).href, { waitUntil: 'networkidle' });
-        if (video.waitFor) {
-            await page.waitForSelector(video.waitFor, { state: 'visible', timeout });
-        }
-        await loadImages(page);
-        await page.waitForTimeout(500);
+        const recordingStartedAt = performance.now();
+        await openVideoPage(page, new URL(video.goto, baseUrl).href, video.waitFor, actionTimeout);
+        // Playwright records navigation before the screen is ready; keep a short lead-in before the first action.
+        leadInSeconds = Math.max(0, (performance.now() - recordingStartedAt - 300) / 1000);
 
         for (const action of video.actions) {
-            await perform(page, action, { frameSelector, baseUrl, timeout });
+            await perform(page, action, { frameSelector, baseUrl, timeout: actionTimeout });
         }
         await page.waitForTimeout(PAUSE_MS);
 
@@ -149,13 +164,13 @@ export async function recordVideo({ spec, refs, base, out, slug, timeout = WAIT_
     const poster = join(videoDir, `${name}.poster.jpg`);
     try {
         // The comma inside min() is escaped so ffmpeg doesn't read it as a filter separator.
-        execFileSync(FFMPEG, ['-y', '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+        runFfmpeg(FFMPEG, ['-y', '-i', webm, '-ss', leadInSeconds.toFixed(3), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
             '-r', '24', '-vf', 'scale=min(1280\\,iw):-2', mp4], { stdio: 'ignore' });
         try {
-            execFileSync(FFMPEG, ['-y', '-ss', '1', '-i', mp4, '-frames:v', '1', '-q:v', '3', poster], { stdio: 'ignore' });
+            runFfmpeg(FFMPEG, ['-y', '-ss', '1', '-i', mp4, '-frames:v', '1', '-q:v', '3', poster], { stdio: 'ignore' });
         } catch {
             // Shorter than a second: take the first frame.
-            execFileSync(FFMPEG, ['-y', '-i', mp4, '-frames:v', '1', '-q:v', '3', poster], { stdio: 'ignore' });
+            runFfmpeg(FFMPEG, ['-y', '-i', mp4, '-frames:v', '1', '-q:v', '3', poster], { stdio: 'ignore' });
         }
     } finally {
         rmSync(work, { recursive: true, force: true });
