@@ -18,6 +18,7 @@ import { buildBlueprint, OUT_DIR, SETUP_DIR } from '../lib/blueprint.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const CLI = join(ROOT, 'node_modules', '.bin', 'wp-playground-cli');
+const CLI_SCRIPT = join(ROOT, 'node_modules', '@wp-playground', 'cli', 'wp-playground.js');
 const BOOT_TIMEOUT_MS = 180_000;
 const READY = /Ready! WordPress is running on (http:\/\/\S+)/;
 const BLUEPRINT_FAILED = 'Error when executing the blueprint';
@@ -56,12 +57,20 @@ export async function boot({ plugin, setup, out, spec, port = 9400 }) {
     writeFileSync(blueprintFile, JSON.stringify(buildBlueprint(config, { setup: setupCommands }), null, 2));
 
     const log = openSync(logFile, 'a');
-    const child = spawn(CLI, [
-        'server',
-        `--port=${port}`,
+    const windows = process.platform === 'win32';
+    const mounts = windows ? [
+        '--mount-dir-before-install', plugin, `/wordpress/wp-content/plugins/${slug}`,
+        '--mount-dir-before-install', setup, SETUP_DIR,
+        '--mount-dir-before-install', out, OUT_DIR,
+    ] : [
         `--mount-before-install=${plugin}:/wordpress/wp-content/plugins/${slug}`,
         `--mount-before-install=${setup}:${SETUP_DIR}`,
         `--mount-before-install=${out}:${OUT_DIR}`,
+    ];
+    const child = spawn(windows ? process.execPath : CLI, [
+        ...(windows ? [CLI_SCRIPT] : []), 'server',
+        `--port=${port}`,
+        ...mounts,
         `--blueprint=${blueprintFile}`,
         '--login',
     ], { detached: true, stdio: ['ignore', log, log] });
@@ -72,13 +81,17 @@ export async function boot({ plugin, setup, out, spec, port = 9400 }) {
     const stop = async () => {
         if (exited) return;
         try {
-            process.kill(-child.pid, 'SIGTERM');
+            if (windows) child.kill('SIGTERM');
+            else process.kill(-child.pid, 'SIGTERM');
         } catch {
             return;
         }
         const killed = await Promise.race([exit.then(() => true), sleep(10_000).then(() => false)]);
         if (!killed) {
-            try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ }
+            try {
+                if (windows) child.kill('SIGKILL');
+                else process.kill(-child.pid, 'SIGKILL');
+            } catch { /* already gone */ }
             await exit;
         }
     };
